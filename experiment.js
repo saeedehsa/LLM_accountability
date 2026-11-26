@@ -136,7 +136,7 @@ const INFOSKRIV_HTML = `
             allmennkunnskapsspørsmål med tre svaralternativer hver. For hvert
             spørsmål skal du også kort forklare svaret ditt med egne ord og
             oppgi hvor sikker du er på svaret. Til slutt svarer du på to korte
-            spørsmål om bakgrunnen din. Det tar omtrent 20 minutter å fylle ut
+            spørsmål om bakgrunnen din. Det tar omtrent 30 minutter å fylle ut
             spørreskjemaet.</li>
         <li>Vi registrerer:
           <ul>
