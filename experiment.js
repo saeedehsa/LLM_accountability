@@ -17,7 +17,9 @@
  * Data saved (nothing else): Prolific ID, consent, the final answer,
  * explanation and confidence per question, the 2 background answers, and
  * for each question page the time spent on it, how often the participant
- * left the window / hid the tab, time away, and blocked paste attempts.
+ * left the window / hid the tab, time away, blocked paste attempts, and
+ * typing counts for the "Hvorfor?" box (key presses, deletions, largest
+ * single insertion, script-made edits).
  *
  * Requires: questions.js, then jQuery + proliferate.js, then this file
  * (see index.html).
@@ -143,8 +145,8 @@ const INFOSKRIV_HTML = `
             <li>your answers to the two background questions: whether Norwegian
                 is your native language, and whether you went to primary and
                 secondary school in Norway;</li>
-            <li>whether you left the survey window or tried to paste text (see
-                below).</li>
+            <li>whether you left the survey window or tried to paste text, and
+                how you typed your explanations (see below).</li>
           </ul>
           We do not collect your name, email address, age or any other contact
           details, and we do not store your IP address with your answers.</li>
@@ -154,7 +156,11 @@ const INFOSKRIV_HTML = `
             minimising the browser, or clicking into another window or program.
             It records on which page you left and how long you were away, not
             what you did elsewhere. It is not possible to paste text into the
-            explanation box; the questionnaire records how many times you try.</li>
+            explanation box; the questionnaire records how many times you try.
+            To check that the explanations are typed by you and not by an AI
+            tool, it also counts how many keys you press and how many
+            deletions you make in the explanation box, and how much text is
+            added at once. It does not record which keys you press.</li>
         <li>We do not collect any information about you from other sources.</li>
       </ul>
 
@@ -314,6 +320,11 @@ const SIDER = jsPsych.randomization.shuffle([...KNOWLEDGE_QUESTIONS]).map((item)
   n_tab_hidden: 0, // times the tab itself was hidden (tab switch, minimise)
   time_away_ms: 0, // total time away while on this page (included in time_ms)
   time_ms: 0, // total time spent on this page, summed over visits
+  // How the "Hvorfor?" text was typed (counts only, never which keys):
+  n_keys: 0, // key presses in the box (a person typing makes ~1 per character)
+  n_deletions: 0, // Backspace/Delete/cut edits
+  max_insert_chars: 0, // most characters added by a single edit (agents insert big chunks)
+  n_untrusted_input: 0, // edits made by a script rather than by the browser itself
 }));
 
 /* -1 = consent, 0 = instructions, 1..N = SIDER[i - 1],
@@ -452,6 +463,7 @@ function visSporsmal(rot, s, i) {
   const hvorfor = document.getElementById("hvorfor");
   const skyver = document.getElementById("sikkerhet");
   hvorfor.value = s.explanation; // set as a property, so no HTML escaping needed
+  let forrigeLengde = hvorfor.value.length; // text length before the latest edit
 
   /* The question and answer options can't be copied: no text selection (see
    * .sporsmal in style.css), and copy/cut, the right-click menu and dragging
@@ -482,6 +494,7 @@ function visSporsmal(rot, s, i) {
           s.confidence = 0;
           s.confidence_moved = false;
           hvorfor.value = "";
+          forrigeLengde = 0;
           skyver.value = 0;
           document.getElementById("sikkerhet-del").hidden = true;
           document.getElementById("hvorfor-feil").hidden = true;
@@ -502,6 +515,7 @@ function visSporsmal(rot, s, i) {
       r.checked = s.options[Number(r.value)] === s.answer;
     });
     hvorfor.value = s.explanation;
+    forrigeLengde = hvorfor.value.length;
     skyver.value = s.confidence;
     document.getElementById("sikkerhet-del").hidden = !langNok(s.explanation);
     ["endret-info", "hvorfor-feil", "sikkerhet-feil", "lim-feil"].forEach(
@@ -521,6 +535,24 @@ function visSporsmal(rot, s, i) {
     if (["insertFromPaste", "insertFromPasteAsQuotation", "insertFromDrop"].includes(e.inputType)) {
       blokkerLiming(e);
     }
+  });
+  /* Typing pattern, to spot AI agents that fill in the box for the
+   * participant: they usually add text in large chunks without key presses.
+   * Only counts are kept, never which keys were pressed. Undo/redo
+   * (Ctrl+Z / Ctrl+Y) is left out of the chunk size, since it can bring
+   * back a long piece of the participant's own text. */
+  hvorfor.addEventListener("keydown", () => {
+    s.n_keys += 1;
+  });
+  hvorfor.addEventListener("input", (e) => {
+    const lengde = hvorfor.value.length;
+    const type = e.inputType || "";
+    if (!e.isTrusted) s.n_untrusted_input += 1;
+    if (type.startsWith("delete")) s.n_deletions += 1;
+    if (type === "" || type.startsWith("insert")) {
+      s.max_insert_chars = Math.max(s.max_insert_chars, lengde - forrigeLengde);
+    }
+    forrigeLengde = lengde;
   });
   hvorfor.addEventListener("input", () => {
     s.explanation = hvorfor.value;
@@ -640,6 +672,10 @@ function buildKnowledgeRows() {
     n_tab_hidden: s.n_tab_hidden,
     time_away_ms: Math.round(s.time_away_ms),
     rt_ms: Math.round(s.time_ms), // total time on the page, summed over visits (includes time away)
+    n_keys: s.n_keys,
+    n_deletions: s.n_deletions,
+    max_insert_chars: s.max_insert_chars,
+    n_untrusted_input: s.n_untrusted_input,
   }));
 }
 
