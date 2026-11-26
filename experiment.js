@@ -9,7 +9,12 @@
  *      ORDER, with Previous/Next navigation (steps 1-2 run as one jsPsych trial)
  *      - the order is unique per participant and is saved in the data
  *      - changing an answer resets that page's "Hvorfor?" text and slider;
- *        the first complete response is saved next to the final one
+ *        only the final answer is saved
+ *
+ * Data saved (nothing else): Prolific ID, consent, the final answer,
+ * explanation and confidence per question, the 2 background answers, and
+ * for each page how often the participant left the window / hid the tab,
+ * time away, and blocked paste attempts.
  *   3. 2 background questions (fixed order)
  *   4. Data is submitted to Proliferate in the background (no participant
  *      action, no extra page) -> Proliferate redirects to Prolific
@@ -70,12 +75,6 @@ function getParticipantId() {
 }
 
 const PID = getParticipantId();
-const PROLIFIC = {
-  pid: urlParam("PROLIFIC_PID") || "",
-  study_id: urlParam("STUDY_ID") || "",
-  session_id: urlParam("SESSION_ID") || "",
-};
-const START_ISO = new Date().toISOString();
 
 const jsPsych = initJsPsych({
   show_progress_bar: CONFIG.showProgressBar,
@@ -96,19 +95,6 @@ try {
 } catch (e) {
   /* setSeed not available in this version -> order is simply random */
 }
-
-jsPsych.data.addProperties({
-  pid: PID,
-  prolific_pid: PROLIFIC.pid,
-  study_id: PROLIFIC.study_id,
-  session_id: PROLIFIC.session_id,
-  start_time: START_ISO,
-  user_agent: navigator.userAgent,
-  jspsych_version:
-    typeof jsPsych.version === "function"
-      ? jsPsych.version()
-      : jsPsych.version || "8",
-});
 
 /* ----------------------------------------------------------------------------
  * 3. Pages
@@ -150,22 +136,14 @@ const INFOSKRIV_HTML = `
             takes about 20 minutes.</li>
         <li>We will record:
           <ul>
-            <li>your Prolific ID, and the Prolific study and session IDs for
-                this session;</li>
+            <li>your Prolific ID;</li>
             <li>for each question: the option you chose, your written
-                explanation and how sure you are. If you change your answer, we
-                also keep your first answer next to your final one, and record
-                how many times you switched and whether you used the undo
-                button (“Angre”);</li>
-            <li>timing: when you started and finished, how long you spent on
-                each page, and how many times you went back to a page;</li>
+                explanation and how sure you are;</li>
             <li>your answers to the two background questions: whether Norwegian
                 is your native language, and whether you went to primary and
                 secondary school in Norway;</li>
-            <li>which browser, browser version and operating system you are
-                using (sent automatically by your browser);</li>
-            <li>how many times you opened this information letter, and for how
-                long.</li>
+            <li>whether you left the survey window or tried to paste text (see
+                below).</li>
           </ul>
           We do not collect your name, email address, age or any other contact
           details, and we do not store your IP address with your answers.</li>
@@ -205,9 +183,6 @@ const INFOSKRIV_HTML = `
             platform, and Prolific handles recruitment and payment. After data
             collection, the data are moved to the University of Oslo’s secure
             storage and deleted from Proliferate.</li>
-        <li>In case sending fails, a backup copy of your answers is also saved
-            in your own browser, on your own device. It is not sent anywhere,
-            and you can delete it by clearing your browser’s data.</li>
         <li>Like any website, GitHub Pages and the services that supply
             standard program code for the questionnaire (unpkg, Google and
             Proliferate) receive your IP address when your browser loads the
@@ -267,17 +242,6 @@ const SAMTYKKE_HTML = `
       </fieldset>
     </div>`;
 
-/* What happened on the consent page -> participant.csv */
-const SAMTYKKE = { n_opened: 0, open_ms: 0, openedAt: null };
-
-/* Adds the time the letter has been open (safe to call more than once). */
-function infoskrivLukket() {
-  if (SAMTYKKE.openedAt !== null) {
-    SAMTYKKE.open_ms += performance.now() - SAMTYKKE.openedAt;
-    SAMTYKKE.openedAt = null;
-  }
-}
-
 const samtykke = {
   type: jsPsychHtmlButtonResponse,
   stimulus: SAMTYKKE_HTML,
@@ -295,8 +259,6 @@ const samtykke = {
     neste.disabled = true;
 
     document.getElementById("vis-infoskriv").addEventListener("click", () => {
-      SAMTYKKE.n_opened += 1;
-      SAMTYKKE.openedAt = performance.now();
       if (typeof dialog.showModal === "function") dialog.showModal();
       else dialog.setAttribute("open", ""); // very old browsers
       dialog.scrollTop = 0;
@@ -306,21 +268,13 @@ const samtykke = {
     });
 
     document.getElementById("lukk-infoskriv").addEventListener("click", () => {
-      infoskrivLukket();
       if (typeof dialog.close === "function") dialog.close();
       else dialog.removeAttribute("open");
     });
-    dialog.addEventListener("close", infoskrivLukket); // also catches the Esc key
 
     sjekk.addEventListener("change", () => {
       neste.disabled = !sjekk.checked;
     });
-  },
-  on_finish: (data) => {
-    infoskrivLukket();
-    data.consent = true;
-    data.n_info_opened = SAMTYKKE.n_opened;
-    data.info_open_ms = Math.round(SAMTYKKE.open_ms);
   },
 };
 
@@ -353,22 +307,16 @@ const SIDER = jsPsych.randomization.shuffle([...KNOWLEDGE_QUESTIONS]).map((item)
   answer: null,
   explanation: "",
   confidence: 0,
-  confidence_moved: false,
-  time_ms: 0, // total time spent on this page, summed over visits
-  visits: 0,
+  confidence_moved: false, // the slider must be moved before Neste (not saved)
   paste_attempts: 0, // blocked paste/drop attempts in the "Hvorfor?" box
   n_leaves: 0, // times the participant left the page (other tab/window/app)
   n_tab_hidden: 0, // times the tab itself was hidden (tab switch, minimise)
-  time_away_ms: 0, // total time away while on this page (included in time_ms)
-  first: null, // first complete response {answer, explanation, confidence}, saved on the first Neste
-  n_answer_switches: 0, // times the chosen answer was switched to a different option
-  n_undo: 0, // times "Angre" was used to bring back the previous answer after a switch
+  time_away_ms: 0, // total time away while on this page
 }));
 
 /* -1 = consent, 0 = instructions, 1..N = SIDER[i - 1],
  * null = after the knowledge pages (background questions). */
 let aktivSide = -1;
-let sideStart = 0;
 
 /* ----------------------------------------------------------------------------
  * Tab-switch / focus tracking
@@ -376,24 +324,15 @@ let sideStart = 0;
  * "Away" starts when the tab is hidden (tab switch, minimise) OR the window
  * loses focus (e.g. clicking into another app or window placed side by side),
  * and ends when the page is both visible and focused again. Counts and time
- * away are attributed to the page shown when the participant left. Every raw
- * event is also logged, with the page and time since the experiment started.
+ * away are attributed to the page shown when the participant left.
  * --------------------------------------------------------------------------*/
 const FOKUS = {
-  events: [], // raw log -> "<experiment>-focus_events.csv"
   away: false,
   awayStart: 0,
   awaySide: null, // page shown when the participant left
-  // totals outside the knowledge pages (instructions, background questions)
+  // totals outside the knowledge pages (consent, instructions, background questions)
   other: { n_leaves: 0, n_tab_hidden: 0, time_away_ms: 0 },
 };
-
-function sideEtikett(side) {
-  if (side === -1) return "consent";
-  if (side === 0) return "instructions";
-  if (side > 0) return String(SIDER[side - 1].item.nr);
-  return "background";
-}
 
 function fokusMal(side) {
   return side > 0 ? SIDER[side - 1] : FOKUS.other;
@@ -401,14 +340,7 @@ function fokusMal(side) {
 
 function loggFokus(e) {
   const t = performance.now();
-  const type = e.type === "visibilitychange" ? (document.hidden ? "hidden" : "visible") : e.type;
-  FOKUS.events.push({
-    pid: PID,
-    event: type,
-    page: sideEtikett(aktivSide),
-    t_ms: Math.round(t),
-  });
-  if (type === "hidden") fokusMal(aktivSide).n_tab_hidden += 1;
+  if (e.type === "visibilitychange" && document.hidden) fokusMal(aktivSide).n_tab_hidden += 1;
 
   const borte = document.hidden || !document.hasFocus();
   if (borte && !FOKUS.away) {
@@ -448,11 +380,9 @@ function settFremdrift(steg) {
   }
 }
 
-/* Shows page i, after adding the time spent on the page being left. */
+/* Shows page i. */
 function visSide(i) {
-  if (aktivSide > 0) SIDER[aktivSide - 1].time_ms += performance.now() - sideStart;
   aktivSide = i;
-  sideStart = performance.now();
   settFremdrift(i + 1);
 
   const rot = document.getElementById("sider");
@@ -475,7 +405,6 @@ function langNok(tekst) {
  * confidence slider (0-100, starts at 0). Parts are revealed in turn and
  * stay visible when the participant comes back to the page.               */
 function visSporsmal(rot, s, i) {
-  s.visits += 1;
   const optionsHtml = s.options
     .map(
       (o, k) =>
@@ -524,8 +453,7 @@ function visSporsmal(rot, s, i) {
 
   /* Switching to a different answer clears the "Hvorfor?" text and resets the
    * slider, so the explanation and confidence always belong to the final
-   * answer. (The first complete response is kept separately in s.first.)
-   * The cleared state is kept in `angre`, so the "Angre" (undo) button can
+   * answer. Only the final answer is saved. The cleared state is kept in `angre`, so the "Angre" (undo) button can
    * bring back the previous answer, text and slider after an accidental click.
    * It stays available until the participant leaves the page. */
   let angre = null;
@@ -533,7 +461,6 @@ function visSporsmal(rot, s, i) {
     r.addEventListener("change", () => {
       const nytt = s.options[Number(r.value)];
       if (s.answer !== null && nytt !== s.answer) {
-        s.n_answer_switches += 1;
         if (s.explanation !== "" || s.confidence_moved) {
           angre = {
             answer: s.answer,
@@ -560,7 +487,6 @@ function visSporsmal(rot, s, i) {
   document.getElementById("angre").addEventListener("click", () => {
     if (!angre) return;
     Object.assign(s, angre);
-    s.n_undo += 1;
     angre = null;
     rot.querySelectorAll("input[name=answer]").forEach((r) => {
       r.checked = s.options[Number(r.value)] === s.answer;
@@ -616,13 +542,6 @@ function visSporsmal(rot, s, i) {
     } else if (!s.confidence_moved) {
       document.getElementById("sikkerhet-feil").hidden = false;
     } else {
-      if (s.first === null) {
-        s.first = {
-          answer: s.answer,
-          explanation: s.explanation.trim(),
-          confidence: s.confidence,
-        };
-      }
       gaaVidere();
     }
   });
@@ -631,7 +550,6 @@ function visSporsmal(rot, s, i) {
     if (i < SIDER.length) {
       visSide(i + 1);
     } else {
-      s.time_ms += performance.now() - sideStart;
       aktivSide = null; // focus events from here on count as "background"
       jsPsych.finishTrial({ task: "knowledge_pages" });
     }
@@ -696,37 +614,21 @@ function originalIndex(nr, answerText) {
 
 /* LIST -> "<experiment>-knowledge.csv", one row per question per participant. */
 function buildKnowledgeRows() {
-  return SIDER.map((s) => {
-    const f = s.first || { answer: s.answer, explanation: s.explanation.trim(), confidence: s.confidence };
-    return {
-      pid: PID,
-      nr: s.item.nr,
-      question: s.item.question,
-      chosen_answer: s.answer,
-      chosen_option_index: originalIndex(s.item.nr, s.answer),
-      correct_answer: s.item.correct,
-      is_correct: s.answer === s.item.correct ? 1 : 0,
-      explanation: s.explanation.trim(),
-      confidence: s.confidence,
-      confidence_moved: s.confidence_moved ? 1 : 0,
-      rt_ms: Math.round(s.time_ms), // total time on the page, summed over visits
-      n_visits: s.visits,
-      paste_attempts: s.paste_attempts,
-      n_leaves: s.n_leaves,
-      n_tab_hidden: s.n_tab_hidden,
-      time_away_ms: Math.round(s.time_away_ms),
-      // first complete response (when Neste was first pressed on this page)
-      first_answer: f.answer,
-      first_is_correct: f.answer === s.item.correct ? 1 : 0,
-      first_explanation: f.explanation,
-      first_confidence: f.confidence,
-      answer_changed: f.answer !== s.answer ? 1 : 0,
-      explanation_changed: f.explanation !== s.explanation.trim() ? 1 : 0,
-      confidence_changed: f.confidence !== s.confidence ? 1 : 0,
-      n_answer_switches: s.n_answer_switches, // includes switches before the first Neste
-      n_undo: s.n_undo, // switches taken back with "Angre"
-    };
-  });
+  return SIDER.map((s) => ({
+    pid: PID,
+    nr: s.item.nr,
+    question: s.item.question,
+    chosen_answer: s.answer,
+    chosen_option_index: originalIndex(s.item.nr, s.answer),
+    correct_answer: s.item.correct,
+    is_correct: s.answer === s.item.correct ? 1 : 0,
+    explanation: s.explanation.trim(),
+    confidence: s.confidence,
+    paste_attempts: s.paste_attempts,
+    n_leaves: s.n_leaves,
+    n_tab_hidden: s.n_tab_hidden,
+    time_away_ms: Math.round(s.time_away_ms),
+  }));
 }
 
 /* OBJECT (flat) -> "<experiment>-participant.csv", one row per participant. */
@@ -739,28 +641,17 @@ function buildParticipantRow(knowledgeRows) {
       .background || {};
 
   return {
-    pid: PID,
-    prolific_pid: PROLIFIC.pid,
-    study_id: PROLIFIC.study_id,
-    session_id: PROLIFIC.session_id,
-    start_time: START_ISO,
-    end_time: new Date().toISOString(),
-    user_agent: navigator.userAgent,
+    pid: PID, // Prolific ID
     consent: true, // the experiment cannot be started without it
-    n_info_opened: SAMTYKKE.n_opened, // times the information letter was opened
-    info_open_ms: Math.round(SAMTYKKE.open_ms), // total time the letter was open
     n_questions: knowledgeRows.length,
     score: score,
     presentation_order: order.join(","), // kept as a string, not an array
     paste_attempts_total: sum("paste_attempts"),
-    n_answers_changed: sum("answer_changed"), // questions whose final answer differs from the first
-    first_score: sum("first_is_correct"),
-    n_undo_total: sum("n_undo"),
     // knowledge pages only
     n_leaves_questions: sum("n_leaves"),
     n_tab_hidden_questions: sum("n_tab_hidden"),
     time_away_ms_questions: sum("time_away_ms"),
-    // instructions + background questions
+    // consent, instructions + background questions
     n_leaves_other: FOKUS.other.n_leaves,
     n_tab_hidden_other: FOKUS.other.n_tab_hidden,
     time_away_ms_other: Math.round(FOKUS.other.time_away_ms),
@@ -785,14 +676,7 @@ function submitData() {
   const payload = {
     knowledge: knowledge, // LIST -> knowledge.csv (one row per question)
     participant: participant, // OBJECT -> participant.csv (one row per participant)
-    focus_events: FOKUS.events, // LIST -> focus_events.csv (one row per event)
-    trials: jsPsych.data.get().values(), // LIST -> trials.csv, raw jsPsych backup
   };
-
-  /* Local backup - helps if the submission to Proliferate fails. */
-  try {
-    localStorage.setItem("gk_survey_" + PID, JSON.stringify(payload));
-  } catch (e) {}
 
   const thanks = document.getElementById("thanks");
   if (thanks) thanks.textContent = "Sender inn svarene dine …";
