@@ -181,8 +181,8 @@ const INFOSKRIV_HTML = `
          opplysningene om deg, og til å be om at personopplysningene dine
          rettes eller slettes. Du har også rett til å klage til Datatilsynet.
          Les mer her:
-         <a href="https://commission.europa.eu/law/law-topic/data-protection/information-individuals_en"
-            target="_blank" rel="noopener">https://commission.europa.eu/law/law-topic/data-protection/information-individuals_en</a></p>
+         <a href="https://www.datatilsynet.no/rettigheter-og-plikter/den-registrertes-rettigheter/"
+            target="_blank" rel="noopener">https://www.datatilsynet.no/rettigheter-og-plikter/den-registrertes-rettigheter/</a></p>
 
       <h3>Bruk av personopplysninger</h3>
       <p>Vi bruker opplysningene om deg bare til formålene som er beskrevet i
