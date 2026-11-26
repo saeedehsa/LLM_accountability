@@ -2,7 +2,7 @@
  * experiment.js  —  General-knowledge survey (jsPsych 8 + Proliferate)
  * ----------------------------------------------------------------------------
  * Flow:
- *   0. Consent page: the information letter opens from a "click here" link;
+ *   0. Consent page: the information letter opens from a "klikk her" link;
  *      the consent box can only be ticked after the letter has been opened
  *   1. Instructions page
  *   2. 47 knowledge pages (choice + "Hvorfor?" + confidence 0-100 %) in RANDOM
@@ -104,148 +104,152 @@ try {
 
 /* Consent page, shown before everything else.
  * The full information letter opens in a pop-up (<dialog>) from the
- * "click here" link. The consent checkbox stays disabled until the letter
+ * "klikk her" link. The consent checkbox stays disabled until the letter
  * has been opened, and "Neste" stays disabled until the box is ticked.
- * Text is the information letter (Information_letter_online_study.pdf).     */
+ * Text: Norwegian translation of Information_letter_online_study.pdf,
+ * updated to list exactly the data this experiment records.               */
 const INFOSKRIV_HTML = `
-      <h2 id="infoskriv-tittel">Would you like to participate in the research
-          project “Do we hold Large Language Models accountable?”?</h2>
+      <h2 id="infoskriv-tittel">Vil du delta i forskningsprosjektet
+          «Do we hold Large Language Models accountable?»?</h2>
 
-      <h3>Purpose</h3>
+      <h3>Formål</h3>
       <ul>
-        <li>In this part of the project, we test a set of general-knowledge
-            questions to find out how difficult/easy they are.</li>
-        <li>The data collected will only be used for this project.</li>
+        <li>I denne delen av prosjektet tester vi et sett med
+            allmennkunnskapsspørsmål for å finne ut hvor vanskelige eller lette
+            de er.</li>
+        <li>Opplysningene som samles inn, blir bare brukt i dette prosjektet.</li>
       </ul>
 
-      <h3>Why are we asking you to participate?</h3>
-      <p>We are asking you to participate because you are registered on Prolific
-         as an adult native speaker of Norwegian living in Norway. You were
-         invited through Prolific based on these criteria, and we have not
-         received your name or any contact details.</p>
+      <h3>Hvorfor får du spørsmål om å delta?</h3>
+      <p>Vi spør deg fordi du er registrert på Prolific som voksen med norsk som
+         morsmål og bosatt i Norge. Du ble invitert gjennom Prolific ut fra
+         disse kriteriene, og vi har ikke fått navnet ditt eller noen
+         kontaktopplysninger.</p>
 
-      <h3>Who is responsible?</h3>
-      <p>The University of Oslo is responsible for the personal data processed
-         in the project (data controller).</p>
+      <h3>Hvem er ansvarlig?</h3>
+      <p>Universitetet i Oslo er ansvarlig for personopplysningene som
+         behandles i prosjektet (behandlingsansvarlig).</p>
 
-      <h3>What does participation involve?</h3>
+      <h3>Hva innebærer det å delta?</h3>
       <ul>
-        <li>You will complete an online questionnaire. You will answer 47
-            general-knowledge questions with three answer options each. For each
-            question you will also briefly explain your answer in your own words
-            and indicate how sure you are of your answer. At the end, you will
-            answer two short questions about your background. The questionnaire
-            takes about 20 minutes.</li>
-        <li>We will record:
+        <li>Du skal fylle ut et spørreskjema på nett. Du skal svare på 47
+            allmennkunnskapsspørsmål med tre svaralternativer hver. For hvert
+            spørsmål skal du også kort forklare svaret ditt med egne ord og
+            oppgi hvor sikker du er på svaret. Til slutt svarer du på to korte
+            spørsmål om bakgrunnen din. Det tar omtrent 20 minutter å fylle ut
+            spørreskjemaet.</li>
+        <li>Vi registrerer:
           <ul>
-            <li>your Prolific ID;</li>
-            <li>for each question: the option you chose, your written
-                explanation, how sure you are, and how long you spent on the
-                question;</li>
-            <li>your answers to the two background questions: whether Norwegian
-                is your native language, and whether you went to primary and
-                secondary school in Norway;</li>
-            <li>whether you left the survey window or tried to paste text, and
-                how you typed your explanations (see below).</li>
+            <li>Prolific-ID-en din;</li>
+            <li>for hvert spørsmål: alternativet du valgte, den skriftlige
+                forklaringen din, hvor sikker du er, og hvor lang tid du brukte
+                på spørsmålet;</li>
+            <li>svarene dine på de to bakgrunnsspørsmålene: om norsk er
+                morsmålet ditt, og om du har fullført grunnskole og videregående
+                opplæring i Norge;</li>
+            <li>om du forlot vinduet med spørreskjemaet eller prøvde å lime inn
+                tekst, og hvordan du skrev forklaringene dine (se nedenfor).</li>
           </ul>
-          We do not collect your name, email address, age or any other contact
-          details, and we do not store your IP address with your answers.</li>
-        <li>Please answer from your own knowledge, without using search engines
-            or AI tools. To check this, the questionnaire records each time you
-            leave the survey window, for example by switching to another tab,
-            minimising the browser, or clicking into another window or program.
-            It records on which page you left and how long you were away, not
-            what you did elsewhere. It is not possible to paste text into the
-            explanation box; the questionnaire records how many times you try.
-            To check that the explanations are typed by you and not by an AI
-            tool, it also counts how many keys you press and how many
-            deletions you make in the explanation box, and how much text is
-            added at once. It does not record which keys you press.</li>
-        <li>We do not collect any information about you from other sources.</li>
+          Vi samler ikke inn navn, e-postadresse, alder eller andre
+          kontaktopplysninger, og vi lagrer ikke IP-adressen din sammen med
+          svarene dine.</li>
+        <li>Svar ut fra din egen kunnskap, uten å bruke søkemotorer eller
+            KI-verktøy. For å kontrollere dette registrerer spørreskjemaet hver
+            gang du forlater vinduet med spørreskjemaet, for eksempel ved å
+            bytte til en annen fane, minimere nettleseren eller klikke i et
+            annet vindu eller program. Det registreres på hvilken side du
+            forlot spørreskjemaet og hvor lenge du var borte, ikke hva du gjorde
+            andre steder. Det er ikke mulig å lime inn tekst i
+            forklaringsfeltet; spørreskjemaet registrerer hvor mange ganger du
+            prøver. For å kontrollere at forklaringene er skrevet av deg og
+            ikke av et KI-verktøy, teller spørreskjemaet også hvor mange taster
+            du trykker og hvor mange slettinger du gjør i forklaringsfeltet, og
+            hvor mye tekst som legges inn på én gang. Det registreres ikke
+            hvilke taster du trykker.</li>
+        <li>Vi henter ikke inn opplysninger om deg fra andre kilder.</li>
       </ul>
 
-      <h3>Voluntary participation</h3>
-      <p>Your participation in the project is voluntary. There will be no
-         negative consequences if you choose not to participate, or if you later
-         ask for your personal data to be deleted. You can stop at any time by
-         closing the questionnaire. You will be paid through Prolific for
-         completing the study.</p>
+      <h3>Det er frivillig å delta</h3>
+      <p>Det er frivillig å delta i prosjektet. Det får ingen negative
+         konsekvenser for deg hvis du ikke vil delta, eller hvis du senere ber
+         om at personopplysningene dine slettes. Du kan avbryte når som helst
+         ved å lukke spørreskjemaet. Du får betalt gjennom Prolific når du har
+         fullført studien.</p>
 
-      <h3>Your rights</h3>
-      <p>So long as you can be identified, you have the right to request access
-         to data about you, and request that we correct or delete your personal
-         data. You also have the right to lodge a complaint with the Norwegian
-         Data Protection Authority (Datatilsynet). Read more here:
+      <h3>Dine rettigheter</h3>
+      <p>Så lenge du kan identifiseres, har du rett til å be om innsyn i
+         opplysningene om deg, og til å be om at personopplysningene dine
+         rettes eller slettes. Du har også rett til å klage til Datatilsynet.
+         Les mer her:
          <a href="https://commission.europa.eu/law/law-topic/data-protection/information-individuals_en"
             target="_blank" rel="noopener">https://commission.europa.eu/law/law-topic/data-protection/information-individuals_en</a></p>
 
-      <h3>Use of personal data</h3>
-      <p>We will only use your personal data for the purposes described in this
-         information. We will process your personal data confidentially and in
-         accordance with data protection legislation.</p>
+      <h3>Bruk av personopplysninger</h3>
+      <p>Vi bruker opplysningene om deg bare til formålene som er beskrevet i
+         dette skrivet. Vi behandler opplysningene konfidensielt og i samsvar
+         med personvernregelverket.</p>
       <ul>
-        <li>Only the project group at the University of Oslo will have access
-            to your data. The questionnaire is a web page hosted on GitHub
-            Pages. When you finish, your answers are sent to the Proliferate
-            platform, and Prolific handles recruitment and payment. After data
-            collection, the data are moved to the University of Oslo’s secure
-            storage and deleted from Proliferate.</li>
-        <li>Like any website, GitHub Pages and the services that supply
-            standard program code for the questionnaire (unpkg, Google and
-            Proliferate) receive your IP address when your browser loads the
-            page. We do not store it with your answers.</li>
+        <li>Bare prosjektgruppen ved Universitetet i Oslo har tilgang til
+            opplysningene dine. Spørreskjemaet er en nettside som ligger på
+            GitHub Pages. Når du er ferdig, sendes svarene dine til plattformen
+            Proliferate, og Prolific står for rekruttering og betaling. Etter
+            datainnsamlingen flyttes opplysningene til Universitetet i Oslos
+            sikre lagring og slettes fra Proliferate.</li>
+        <li>Som for alle nettsider mottar GitHub Pages og tjenestene som
+            leverer standard programkode til spørreskjemaet (unpkg, Google og
+            Proliferate), IP-adressen din når nettleseren din laster inn siden.
+            Vi lagrer den ikke sammen med svarene dine.</li>
       </ul>
 
-      <h3>Legal basis for processing personal data</h3>
-      <p>We process your personal data for research purposes in the public
-         interest.</p>
+      <h3>Rettslig grunnlag for behandlingen av personopplysninger</h3>
+      <p>Vi behandler personopplysningene dine for forskningsformål i
+         allmennhetens interesse.</p>
 
-      <h3>What happens to your personal data at the end of the project?</h3>
-      <p>Your Prolific ID will be deleted as soon as payment and data quality
-         checks are complete, and no later than the end of the project, planned
-         for 27.05.2027. After that, your answers can no longer be linked to you
-         and the data are fully anonymous. If you want your data deleted, please
-         contact us before then and give us your Prolific ID.</p>
+      <h3>Hva skjer med personopplysningene dine når prosjektet er slutt?</h3>
+      <p>Prolific-ID-en din slettes så snart betaling og kontroll av
+         datakvaliteten er gjennomført, og senest ved prosjektslutt, som etter
+         planen er 27.05.2027. Etter det kan svarene dine ikke lenger knyttes
+         til deg, og opplysningene er helt anonyme. Hvis du vil at
+         opplysningene dine skal slettes, må du kontakte oss før dette og
+         oppgi Prolific-ID-en din.</p>
 
-      <h3>Contact information</h3>
+      <h3>Kontaktinformasjon</h3>
       <ul>
-        <li>Project leaders: Saeedeh Salimifar
+        <li>Prosjektledere: Saeedeh Salimifar
             (<a href="mailto:Saeedeh.salimifar@ifikk.uio.no">Saeedeh.salimifar@ifikk.uio.no</a>)
-            and Ingrid Lossius Falkum
+            og Ingrid Lossius Falkum
             (<a href="mailto:i.l.falkum@ifikk.uio.no">i.l.falkum@ifikk.uio.no</a>),
-            University of Oslo.</li>
-        <li>Sikt – Norwegian Agency for Shared Services in Education and
-            Research has assessed that the processing of personal data in this
-            project is in accordance with data protection legislation. For
-            questions about the assessment:
-            <a href="mailto:personverntjenester@sikt.no">personverntjenester@sikt.no</a></li>
+            Universitetet i Oslo.</li>
+        <li>Sikt – Kunnskapssektorens tjenesteleverandør har vurdert at
+            behandlingen av personopplysninger i dette prosjektet er i samsvar
+            med personvernregelverket. Spørsmål om vurderingen kan rettes til
+            <a href="mailto:personverntjenester@sikt.no">personverntjenester@sikt.no</a>.</li>
       </ul>
 
-      <p>Yours sincerely,<br />Saeedeh Salimifar and Ingrid Lossius Falkum</p>`;
+      <p>Med vennlig hilsen<br />Saeedeh Salimifar og Ingrid Lossius Falkum</p>`;
 
 const SAMTYKKE_HTML = `
     <div class="tekst">
-      <h2>Do we hold Large Language Models accountable?</h2>
-      <p>For details about the project and the information we collect,
-         <button type="button" class="lenke-knapp" id="vis-infoskriv">click here</button>.</p>
+      <h2>Samtykke til deltakelse</h2>
+      <p>For informasjon om prosjektet og hvilke opplysninger vi samler inn,
+         <button type="button" class="lenke-knapp" id="vis-infoskriv">klikk her</button>.</p>
 
       <dialog id="infoskriv" class="infoskriv" aria-labelledby="infoskriv-tittel">
         ${INFOSKRIV_HTML}
         <div class="infoskriv-lukk">
-          <button type="button" class="knapp" id="lukk-infoskriv">Close</button>
+          <button type="button" class="knapp" id="lukk-infoskriv">Lukk</button>
         </div>
       </dialog>
 
       <fieldset class="samtykke-boks">
-        <legend>Consent to participate</legend>
+        <legend>Samtykkeerklæring</legend>
         <label class="valg deaktivert" id="samtykke-label">
           <input type="checkbox" id="samtykke-sjekk" disabled />
-          I have read the information about the project “Do we hold Large
-          Language Models accountable?” and agree to take part.
+          Jeg har lest informasjonen om prosjektet «Do we hold Large Language
+          Models accountable?» og samtykker til å delta.
         </label>
-        <p class="info" id="samtykke-hint">Please open and read the information
-           about the project (“click here” above) before you give your
-           consent.</p>
+        <p class="info" id="samtykke-hint">Åpne og les informasjonen om
+           prosjektet («klikk her» over) før du gir samtykke.</p>
       </fieldset>
     </div>`;
 
