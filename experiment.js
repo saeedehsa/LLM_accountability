@@ -10,14 +10,14 @@
  *      - the order is unique per participant and is saved in the data
  *      - changing an answer resets that page's "Hvorfor?" text and slider;
  *        only the final answer is saved
- *
- * Data saved (nothing else): Prolific ID, consent, the final answer,
- * explanation and confidence per question, the 2 background answers, and
- * for each page how often the participant left the window / hid the tab,
- * time away, and blocked paste attempts.
  *   3. 2 background questions (fixed order)
  *   4. Data is submitted to Proliferate in the background (no participant
  *      action, no extra page) -> Proliferate redirects to Prolific
+ *
+ * Data saved (nothing else): Prolific ID, consent, the final answer,
+ * explanation and confidence per question, the 2 background answers, and
+ * for each question page the time spent on it, how often the participant
+ * left the window / hid the tab, time away, and blocked paste attempts.
  *
  * Requires: questions.js, then jQuery + proliferate.js, then this file
  * (see index.html).
@@ -138,7 +138,8 @@ const INFOSKRIV_HTML = `
           <ul>
             <li>your Prolific ID;</li>
             <li>for each question: the option you chose, your written
-                explanation and how sure you are;</li>
+                explanation, how sure you are, and how long you spent on the
+                question;</li>
             <li>your answers to the two background questions: whether Norwegian
                 is your native language, and whether you went to primary and
                 secondary school in Norway;</li>
@@ -311,12 +312,14 @@ const SIDER = jsPsych.randomization.shuffle([...KNOWLEDGE_QUESTIONS]).map((item)
   paste_attempts: 0, // blocked paste/drop attempts in the "Hvorfor?" box
   n_leaves: 0, // times the participant left the page (other tab/window/app)
   n_tab_hidden: 0, // times the tab itself was hidden (tab switch, minimise)
-  time_away_ms: 0, // total time away while on this page
+  time_away_ms: 0, // total time away while on this page (included in time_ms)
+  time_ms: 0, // total time spent on this page, summed over visits
 }));
 
 /* -1 = consent, 0 = instructions, 1..N = SIDER[i - 1],
  * null = after the knowledge pages (background questions). */
 let aktivSide = -1;
+let sideStart = 0; // when the current page was shown
 
 /* ----------------------------------------------------------------------------
  * Tab-switch / focus tracking
@@ -380,9 +383,16 @@ function settFremdrift(steg) {
   }
 }
 
-/* Shows page i. */
+/* Adds the time spent on the current question page (if any). */
+function lagreSidetid() {
+  if (aktivSide > 0) SIDER[aktivSide - 1].time_ms += performance.now() - sideStart;
+}
+
+/* Shows page i, after adding the time spent on the page being left. */
 function visSide(i) {
+  lagreSidetid();
   aktivSide = i;
+  sideStart = performance.now();
   settFremdrift(i + 1);
 
   const rot = document.getElementById("sider");
@@ -550,6 +560,7 @@ function visSporsmal(rot, s, i) {
     if (i < SIDER.length) {
       visSide(i + 1);
     } else {
+      lagreSidetid();
       aktivSide = null; // focus events from here on count as "background"
       jsPsych.finishTrial({ task: "knowledge_pages" });
     }
@@ -628,6 +639,7 @@ function buildKnowledgeRows() {
     n_leaves: s.n_leaves,
     n_tab_hidden: s.n_tab_hidden,
     time_away_ms: Math.round(s.time_away_ms),
+    rt_ms: Math.round(s.time_ms), // total time on the page, summed over visits (includes time away)
   }));
 }
 
